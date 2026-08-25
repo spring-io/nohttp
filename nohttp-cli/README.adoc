@@ -50,7 +50,8 @@ Keep in mind this may delete things you want (i.e. IDE related files).
 === Hello nohttp
 
 The easiest approach is to run the application with no arguments.
-This will attempt to find http in all text based files in the current directory while ignoring `.git` folder.
+This will attempt to find http in all text based files in the current directory while ignoring the `.git` folder.
+If a `.gitignore` file exists at the root of the scanned directory, files it matches are excluded as well; use the `-g` flag shown in <<help,Help>> to disable this.
 
 [NOTE]
 ====
@@ -84,7 +85,7 @@ You can get help with additional options using `--help`.
 ----
 java -jar $NOHTTP --help
 ...
-Usage: nohttp [-fhMrsTV] [-w=<allowlistFile>] [-D=<regex>]... [-F=<regex>]...
+Usage: nohttp [-fghMrsTV] [-w=<allowlistFile>] [-D=<regex>]... [-F=<regex>]...
               [<dir>]
       [<dir>]           The directory to scan. Default is current working directory.
   -D=<regex>            Regular expression of directories to exclude scanning.
@@ -94,6 +95,8 @@ Usage: nohttp [-fhMrsTV] [-w=<allowlistFile>] [-D=<regex>]... [-F=<regex>]...
   -F=<regex>            Regular expression of files to exclude scanning. Specify
                           multiple times to provide multiple exclusions. Default is
                           no file exclusions.
+  -g                    Disable additionally excluding files matched by a .gitignore
+                          file found at the root of the scanned directory.
   -h, --help            Show this help message and exit.
   -M                    Disables printing each match within their specific files.
   -r                    Enables replacing the values that were found. The default is
