@@ -166,6 +166,43 @@ class NoHttpCheckstylePluginITest {
     }
 
     @Test
+    fun httpInGitIgnoredFileIsExcludedByDefault() {
+        buildFile()
+        tempBuild.newFile(".gitignore").writeText("ignored-http.txt\n")
+        tempBuild.newFile("ignored-http.txt").writeText("""http://example.com""")
+
+        val result = runner().build()
+        assertThat(checkstyleNohttpTaskOutcome(result)).isEqualTo(TaskOutcome.SUCCESS)
+    }
+
+    @Test
+    fun httpInGitIgnoredFileIsFoundWhenUseGitIgnoreDisabled() {
+        buildFile("""
+            nohttp {
+                useGitIgnore = false
+            }
+        """.trimIndent())
+        tempBuild.newFile(".gitignore").writeText("ignored-http.txt\n")
+        tempBuild.newFile("ignored-http.txt").writeText("""http://example.com""")
+
+        val result = runner().buildAndFail()
+        assertThat(result.output).contains("Checkstyle files with violations: 1")
+        assertThat(checkstyleNohttpTaskOutcome(result)).isEqualTo(TaskOutcome.FAILED)
+    }
+
+    @Test
+    fun httpInGitIgnoredFileIsFoundWhenNegatedByLaterPattern() {
+        buildFile()
+        tempBuild.newFile(".gitignore").writeText("ignored/*\n!ignored/keep.txt\n")
+        tempBuild.newFolder("ignored")
+        tempBuild.newFile("ignored/keep.txt").writeText("""http://example.com""")
+
+        val result = runner().buildAndFail()
+        assertThat(result.output).contains("Checkstyle files with violations: 1")
+        assertThat(checkstyleNohttpTaskOutcome(result)).isEqualTo(TaskOutcome.FAILED)
+    }
+
+    @Test
     fun worksIfCheckstyleConfigIsPresentInDefaultLocation() {
         val configDirectory = tempBuild.newFolder("config", "checkstyle")
         File(configDirectory, "checkstyle.xml").writeText("""

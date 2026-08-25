@@ -73,6 +73,22 @@ For example, the following will allowlist `http://example.com` and `http://examp
 NOTE: Use `&#10` to specify new lines.
 
 
+=== Excluding files matched by .gitignore
+
+By default, `NoHttpCheck` additionally excludes any file matched by a `.gitignore` file found in `baseDir` (which defaults to the current working directory), so that paths already ignored by git (build output, IDE metadata, etc.) don't need to be duplicated in your checkstyle configuration or `<excludes>`. This is especially useful for Maven and Ant users, since (unlike Gradle) there is no dedicated nohttp plugin to configure exclusions on - `NoHttpCheck` is wired up directly via `maven-checkstyle-plugin` or the Ant checkstyle task, so this is applied automatically.
+
+This can be disabled with the `useGitIgnore` property, and the directory that `.gitignore` is looked up from (and that paths are matched relative to) can be overridden with the `baseDir` property:
+
+[source,xml]
+----
+<module name="io.spring.nohttp.checkstyle.check.NoHttpCheck">
+	<property name="useGitIgnore" value="false"/>
+	<property name="baseDir" value="${basedir}" default=""/>
+</module>
+----
+
+NOTE: Only a single `.gitignore` file, at the root of `baseDir`, is considered; nested `.gitignore` files in subdirectories are not supported.
+
 === Suppress With Comments
 
 The above <<configuration>> demonstrates how to suppress checks using https://checkstyle.org/config_filters.html#SuppressWithPlainTextCommentFilter[SuppressWithPlainTextCommentFilter]. For example, the following will ignore the URL `http://example.org/schema/` only in the location of code surrounded by the `CHECKSTYLE:OFF` / `CHECKSTYLE:ON` comments.

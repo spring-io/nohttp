@@ -31,6 +31,8 @@ public class NoHttpExtension {
 
 	private File allowlistFile;
 
+	private boolean useGitIgnore = true;
+
 	/**
 	 *
 	 * @return
@@ -73,5 +75,18 @@ public class NoHttpExtension {
 
 	public void setToolVersion(String toolVersion) {
 		this.toolVersion = toolVersion;
+	}
+
+	/**
+	 * Whether patterns from the project's root {@code .gitignore} file should
+	 * additionally be excluded from {@link #getSource()}. Defaults to {@code true}.
+	 * @return true if paths ignored by git should be excluded
+	 */
+	public boolean isUseGitIgnore() {
+		return this.useGitIgnore;
+	}
+
+	public void setUseGitIgnore(boolean useGitIgnore) {
+		this.useGitIgnore = useGitIgnore;
 	}
 }

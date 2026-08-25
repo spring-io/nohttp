@@ -17,6 +17,7 @@
 package io.spring.nohttp.gradle
 
 import org.assertj.core.api.Assertions.assertThat
+import org.gradle.api.internal.project.ProjectInternal
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.quality.Checkstyle
 import org.gradle.api.plugins.quality.CheckstylePlugin
@@ -79,6 +80,74 @@ class NoHttpCheckstylePluginTest {
         val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
 
         assertThat(nohttp.source.files).isEmpty()
+    }
+
+    @Test
+    fun configuredNohttpExtensionUseGitIgnoreDefaultsToTrue() {
+        val project = projectWithTempDirs().build()
+        project.pluginManager.apply(NoHttpCheckstylePlugin::class.java)
+
+        val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
+
+        assertThat(nohttp.isUseGitIgnore).isTrue()
+    }
+
+    @Test
+    fun configuredNohttpExtensionWhenGitIgnoreThenExcludes() {
+        val project = projectWithTempDirs().build()
+        project.pluginManager.apply(NoHttpCheckstylePlugin::class.java)
+        val gitignore = project.file(".gitignore")
+        gitignore.writeText("ignored.txt\nignored-dir/\n")
+        project.file("ignored.txt").touch()
+        project.file("ignored-dir/nested.txt").touch()
+        val kept = project.file("kept.txt").touch()
+
+        (project as ProjectInternal).evaluate()
+        val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
+
+        // .gitignore itself is not matched by its own patterns, so it remains part of the source
+        assertThat(nohttp.source.files).containsOnly(kept, gitignore)
+    }
+
+    @Test
+    fun configuredNohttpExtensionWhenGitIgnoreAndUseGitIgnoreDisabledThenDoesNotExclude() {
+        val project = projectWithTempDirs().build()
+        project.pluginManager.apply(NoHttpCheckstylePlugin::class.java)
+        project.file(".gitignore").writeText("ignored.txt\n")
+        val ignored = project.file("ignored.txt").touch()
+
+        val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
+        nohttp.isUseGitIgnore = false
+        (project as ProjectInternal).evaluate()
+
+        assertThat(nohttp.source.files).contains(ignored)
+    }
+
+    @Test
+    fun configuredNohttpExtensionWhenNoGitIgnoreThenDoesNotFail() {
+        val project = projectWithTempDirs().build()
+        project.pluginManager.apply(NoHttpCheckstylePlugin::class.java)
+        val kept = project.file("kept.txt").touch()
+
+        (project as ProjectInternal).evaluate()
+        val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
+
+        assertThat(nohttp.source.files).containsOnly(kept)
+    }
+
+    @Test
+    fun configuredNohttpExtensionWhenGitIgnoreNegatedPatternThenReIncludes() {
+        val project = projectWithTempDirs().build()
+        project.pluginManager.apply(NoHttpCheckstylePlugin::class.java)
+        val gitignore = project.file(".gitignore")
+        gitignore.writeText("ignored/*\n!ignored/keep.txt\n")
+        project.file("ignored/a.txt").touch()
+        val kept = project.file("ignored/keep.txt").touch()
+
+        (project as ProjectInternal).evaluate()
+        val nohttp: NoHttpExtension = project.extensions.getByName(NoHttpCheckstylePlugin.NOHTTP_EXTENSION_NAME) as NoHttpExtension
+
+        assertThat(nohttp.source.files).containsOnly(kept, gitignore)
     }
 
     @Test

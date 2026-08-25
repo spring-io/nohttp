@@ -29,6 +29,8 @@ repositories {
 dependencies {
 	compile project(':nohttp')
 	compile 'info.picocli:picocli:3.9.5'
+	testCompile 'junit:junit'
+	testCompile 'org.assertj:assertj-core'
 }
 
 shadowJar {

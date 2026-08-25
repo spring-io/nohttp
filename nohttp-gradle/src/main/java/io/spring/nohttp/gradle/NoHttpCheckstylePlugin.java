@@ -16,6 +16,7 @@
 
 package io.spring.nohttp.gradle;
 
+import io.spring.nohttp.file.GitIgnoreFileFilter;
 import org.gradle.api.Action;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -26,6 +27,7 @@ import org.gradle.api.file.ConfigurableFileTree;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.file.FileTree;
+import org.gradle.api.file.FileTreeElement;
 import org.gradle.api.internal.ConventionMapping;
 import org.gradle.api.plugins.quality.Checkstyle;
 import org.gradle.api.plugins.quality.CheckstylePlugin;
@@ -33,6 +35,7 @@ import org.gradle.api.provider.Provider;
 import org.gradle.api.reporting.ReportingExtension;
 import org.gradle.api.reporting.SingleFileReport;
 import org.gradle.api.resources.TextResource;
+import org.gradle.api.specs.Spec;
 import org.gradle.language.base.plugins.LifecycleBasePlugin;
 import org.gradle.util.GradleVersion;
 import org.slf4j.Logger;
@@ -116,6 +119,14 @@ public class NoHttpCheckstylePlugin implements Plugin<Project> {
 				files.exclude("**/spring.tooling");
 			}
 		}));
+		project.afterEvaluate(new Action<Project>() {
+			@Override
+			public void execute(Project p) {
+				if (NoHttpCheckstylePlugin.this.extension.isUseGitIgnore()) {
+					excludeGitIgnoredPaths(NoHttpCheckstylePlugin.this.extension.getSource());
+				}
+			}
+		});
 		File legacyWhiteListFile = project.file(LEGACY_WHITELIST_FILE_PATH);
 		if (legacyWhiteListFile.exists()) {
 			this.extension.setAllowlistFile(legacyWhiteListFile);
@@ -145,6 +156,26 @@ public class NoHttpCheckstylePlugin implements Plugin<Project> {
 		String path = buildDir.getAbsolutePath().replace(projectDir + File.separator, "");
 		String pattern = path + "/**";
 		return pattern;
+	}
+
+	/**
+	 * Additionally excludes everything matched by the project's root
+	 * {@code .gitignore} file from the given {@code source}, so that paths ignored
+	 * by git (build output, IDE metadata, etc.) are kept out of nohttp scanning by
+	 * default. Can be disabled by setting
+	 * {@link NoHttpExtension#setUseGitIgnore(boolean)} to {@code false}.
+	 * <p>Delegates to the shared {@link GitIgnoreFileFilter}, so the matching
+	 * semantics (including negation) are the same across nohttp-cli,
+	 * nohttp-checkstyle, and nohttp-gradle.
+	 */
+	private void excludeGitIgnoredPaths(ConfigurableFileTree source) {
+		GitIgnoreFileFilter.forBaseDir(this.project.getProjectDir()).ifPresent(filter ->
+			source.exclude(new Spec<FileTreeElement>() {
+				@Override
+				public boolean isSatisfiedBy(FileTreeElement element) {
+					return filter.test(element.getFile());
+				}
+			}));
 	}
 
 	private void createCheckstyleTaskForProject(Configuration configuration) {

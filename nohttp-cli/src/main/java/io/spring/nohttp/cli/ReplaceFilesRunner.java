@@ -24,6 +24,7 @@ import io.spring.nohttp.RegexHttpMatcher;
 import io.spring.nohttp.RegexPredicate;
 import io.spring.nohttp.StatusHttpReplacer;
 import io.spring.nohttp.file.DirScanner;
+import io.spring.nohttp.file.GitIgnoreFileFilter;
 import io.spring.nohttp.file.PreGradle21Scanner;
 import io.spring.nohttp.file.HttpMatcherProcessor;
 import io.spring.nohttp.file.HttpReplacerProcessor;
@@ -68,6 +69,9 @@ public class ReplaceFilesRunner implements Callable<Integer> {
 	@CommandLine.Option(names = "-F", paramLabel = "<regex>", description = "Regular expression of files to exclude scanning. Specify multiple times to provide multiple exclusions. Default is no file exclusions.")
 	private List<Pattern> fileExclusions = new ArrayList<>();
 
+	@CommandLine.Option(names = "-g", description = "Disable additionally excluding files matched by a .gitignore file found at the root of the scanned directory.", defaultValue = "true")
+	private boolean gitIgnore = true;
+
 	@CommandLine.Option(names = "-M", description = "Disables printing each match within their specific files.", defaultValue = "false")
 	private boolean disablePrintMatches;
 
@@ -98,11 +102,17 @@ public class ReplaceFilesRunner implements Callable<Integer> {
 
 		System.out.println();
 		System.out.println("Looking for restricted http:// URLs");
-		DirScanner.create(this.dir)
+		DirScanner scanner = DirScanner.create(this.dir)
 			.textFiles(this.textFilesOnly)
 			.excludeDirs(dirExclusions())
-			.excludeFiles(fileExclusions())
-			.scan(withHttpProcessor(processor));
+			.excludeFiles(fileExclusions());
+		if (this.gitIgnore) {
+			GitIgnoreFileFilter.forBaseDir(this.dir).ifPresent(filter -> {
+				scanner.excludeDirs(filter);
+				scanner.excludeFiles(filter);
+			});
+		}
+		scanner.scan(withHttpProcessor(processor));
 
 		Set<String> httpUrlMatches = processor.getHttpMatches();
 		writeSummaryReport(httpUrlMatches);

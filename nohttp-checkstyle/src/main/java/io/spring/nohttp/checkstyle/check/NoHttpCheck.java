@@ -21,6 +21,7 @@ import com.puppycrawl.tools.checkstyle.api.CheckstyleException;
 import com.puppycrawl.tools.checkstyle.api.ExternalResourceHolder;
 import com.puppycrawl.tools.checkstyle.api.FileText;
 import io.spring.nohttp.*;
+import io.spring.nohttp.file.GitIgnoreFileFilter;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -111,10 +112,45 @@ import java.util.Set;
  * &lt;/module&gt;
  * </pre>
  *
+ * <h2>useGitIgnore</h2>
+ *
+ * <p>
+ * By default, files matched by a {@code .gitignore} file found in {@code baseDir} are
+ * additionally excluded, so that paths already ignored by git (build output, IDE
+ * metadata, etc.) do not need to be duplicated in the checkstyle configuration. Set to
+ * {@code false} to disable.
+ * </p>
+ *
+ * <pre>
+ * &lt;module name="io.spring.nohttp.checkstyle.check.NoHttpCheck"&gt;
+ *     &lt;property name="useGitIgnore" value="false"/&gt;
+ * &lt;/module&gt;
+ * </pre>
+ *
+ * <h2>baseDir</h2>
+ *
+ * <p>
+ * The directory that a {@code .gitignore} file is looked up from, and that files are
+ * resolved relative to when matching {@code .gitignore} patterns. Defaults to the
+ * current working directory.
+ * </p>
+ *
+ * <pre>
+ * &lt;module name="io.spring.nohttp.checkstyle.check.NoHttpCheck"&gt;
+ *     &lt;property name="baseDir" value="${basedir}" default=""/&gt;
+ * &lt;/module&gt;
+ * </pre>
+ *
  * @author Rob Winch
  */
 public class NoHttpCheck extends AbstractFileSetCheck implements ExternalResourceHolder {
 	private HttpMatcher matcher;
+
+	private String baseDir = System.getProperty("user.dir");
+
+	private boolean useGitIgnore = true;
+
+	private GitIgnoreFileFilter gitIgnoreFilter;
 
 	private String allowlistFileName = "";
 
@@ -159,6 +195,29 @@ public class NoHttpCheck extends AbstractFileSetCheck implements ExternalResourc
 		setWhitelistFileName(allowlist);
 	}
 
+	/**
+	 * Sets the directory that a {@code .gitignore} file is looked up from, and that
+	 * files are resolved relative to when matching {@code .gitignore} patterns.
+	 * @param baseDir the base directory to use
+	 * @since 0.0.12
+	 */
+	public void setBaseDir(String baseDir) {
+		if (baseDir == null) {
+			throw new IllegalArgumentException("baseDir cannot be null");
+		}
+		this.baseDir = baseDir;
+	}
+
+	/**
+	 * Sets whether files matched by a {@code .gitignore} file found in {@link
+	 * #setBaseDir(String) baseDir} should additionally be excluded.
+	 * @param useGitIgnore true to exclude files matched by {@code .gitignore}
+	 * @since 0.0.12
+	 */
+	public void setUseGitIgnore(boolean useGitIgnore) {
+		this.useGitIgnore = useGitIgnore;
+	}
+
 	private boolean isAllowlistFileSet() {
 		return !this.allowlistFileName.isEmpty();
 	}
@@ -190,11 +249,17 @@ public class NoHttpCheck extends AbstractFileSetCheck implements ExternalResourc
 			matcher.addHttpAllow(RegexPredicate.createAllowlistFromPatterns(inputStream));
 		}
 		this.matcher = matcher;
+
+		this.gitIgnoreFilter = this.useGitIgnore ?
+				GitIgnoreFileFilter.forBaseDir(new File(this.baseDir)).orElse(null) : null;
 	}
 
 	@Override
 	protected void processFiltered(File file, FileText fileText)
 			throws CheckstyleException {
+		if (this.gitIgnoreFilter != null && this.gitIgnoreFilter.test(file)) {
+			return;
+		}
 		int lineNum = 0;
 		for (int index = 0; index < fileText.size(); index++) {
 			final String line = fileText.get(index);
@@ -211,6 +276,12 @@ public class NoHttpCheck extends AbstractFileSetCheck implements ExternalResourc
 		Set<String> result = new HashSet<>();
 		if (isAllowlistFileSet()) {
 			result.add(this.allowlistFileName);
+		}
+		if (this.useGitIgnore) {
+			File gitignore = new File(this.baseDir, ".gitignore");
+			if (gitignore.isFile()) {
+				result.add(gitignore.getPath());
+			}
 		}
 		return result;
 	}
